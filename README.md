@@ -4,6 +4,10 @@
 
 A small macOS app that puts the MacBook notch to use. Hover over the notch to open it; move the mouse away and it closes.
 
+![Demo: the notch opens on hover, a timer is started, the file shelf is shown, and the notch closes](docs/demo.gif)
+
+[Sharper video (MP4)](docs/demo.mp4)
+
 ![Notchy open, showing the current song, sound output and timer](docs/expanded.png)
 
 While music plays, the closed notch shows the artwork and an equalizer:
@@ -14,7 +18,7 @@ The file shelf:
 
 ![File shelf with four files](docs/shelf.png)
 
-<sub>Rendered from the app with demo data.</sub>
+<sub>The demo and images are rendered from the app's own interface with demo data and a simulated cursor.</sub>
 
 ## Features
 
