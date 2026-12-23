@@ -4,7 +4,7 @@ import IOKit.ps
 import ServiceManagement
 import UniformTypeIdentifiers
 
-// MARK: - حالة النوتش
+// MARK: - Notch state
 
 final class NotchViewModel: ObservableObject {
     enum Tab { case home, shelf }
@@ -12,7 +12,7 @@ final class NotchViewModel: ObservableObject {
     enum Flash: Equatable {
         case charging(Int)
         case timerDone
-        case output(String, Int?)   // nil = ميوت
+        case output(String, Int?)   // nil = muted
 
         var symbol: String {
             switch self {
@@ -28,7 +28,7 @@ final class NotchViewModel: ObservableObject {
             case .output(_, let v): return v.map { "\($0)%" } ?? ""
             }
         }
-        /// أيقونة بدل النص على اليمين (للميوت).
+        /// Icon shown on the right instead of text (used for mute).
         var trailingSymbol: String? {
             if case .output(_, nil) = self { return "speaker.slash.fill" }
             return nil
@@ -49,7 +49,7 @@ final class NotchViewModel: ObservableObject {
     @Published var notchSize = CGSize(width: 190, height: 32)
     @Published var dropTargeted = false
     @Published var flash: Flash?
-    /// عم تكتب وقت المؤقت: اللوحة بتقبل الكيبورد وما بتسكّر.
+    /// The timer is being edited: the panel accepts the keyboard and stays open.
     @Published var timerEditing = false
 
     let expandedSize = CGSize(width: 600, height: 196)
@@ -65,7 +65,7 @@ final class NotchViewModel: ObservableObject {
     }
 }
 
-// MARK: - المؤقت
+// MARK: - Timer
 
 final class TimerModel: ObservableObject {
     @Published var total: TimeInterval = 25 * 60
@@ -75,7 +75,7 @@ final class TimerModel: ObservableObject {
     private static let savedKey = "timerTotal"
 
     init() {
-        // آخر مدة استعملتها
+        // Last duration used
         let saved = UserDefaults.standard.double(forKey: Self.savedKey)
         if saved > 0 {
             total = saved
@@ -107,8 +107,8 @@ final class TimerModel: ObservableObject {
         UserDefaults.standard.set(total, forKey: Self.savedKey)
     }
 
-    /// بيفهم: "25" = ٢٥ دقيقة، "1:30" = دقيقة ونص، "1:05:00" = ساعة و٥ دقايق.
-    /// وبيقبل الأرقام العربية كمان.
+    /// Accepts "25" = 25 minutes, "1:30" = a minute and a half, "1:05:00" = an hour and 5 minutes.
+    /// Arabic and Persian digits work too.
     static func parse(_ input: String) -> TimeInterval? {
         let arabic = Array("٠١٢٣٤٥٦٧٨٩"), persian = Array("۰۱۲۳۴۵۶۷۸۹")
         var s = ""
@@ -167,15 +167,15 @@ final class TimerModel: ObservableObject {
     }
 }
 
-// MARK: - رف الملفات
+// MARK: - File shelf
 
-/// الرف بياخد نسخة من كل ملف لمجلد خاص فيه:
-/// ~/Library/Application Support/Notchy/Shelf/<id>/<اسم الملف>
-/// هيك الملف بيضل على الرف حتى لو حذفت أو نقلت الأصلي.
-/// الملف بيضل ٦ ساعات إذا ما استعملته، ولما تسحبه لبرا بيختفي من الرف فوراً.
+/// The shelf copies every file into its own folder:
+/// ~/Library/Application Support/Notchy/Shelf/<id>/<file name>
+/// so the file stays available even if the original is moved or deleted.
+/// Unused files are kept for 6 hours. Dragging a file out removes it from the shelf right away.
 final class ShelfStore: ObservableObject {
     @Published var items: [URL] = []
-    /// الملف اللي عم ينسحب من الرف هلأ (إذا انفلت برا النوتش، منعتبره استعملته).
+    /// The file being dragged out of the shelf (if it is dropped outside the notch, it counts as used).
     var dragging: URL?
     static let lifetime: TimeInterval = 6 * 3600
     private var expiryWork: DispatchWorkItem?
@@ -192,24 +192,24 @@ final class ShelfStore: ObservableObject {
         try? fm.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         let paths = UserDefaults.standard.stringArray(forKey: key) ?? []
         let urls = paths.map { URL(fileURLWithPath: $0) }.filter { fm.fileExists(atPath: $0.path) }
-        // ملفات قديمة من قبل (كانت روابط للأصل): منعمل إلها نسخة هلأ.
+        // Entries from older versions were links to the original file: copy them now.
         items = urls.filter { isStored($0) }
         for old in urls where !isStored(old) { addCopy(of: old) }
         save()
         expire()
     }
 
-    /// إمتى انضاف الملف (من تاريخ إنشاء مجلده).
+    /// When the file was added (creation date of its folder).
     private func addedDate(_ dir: URL) -> Date {
         (try? dir.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()
     }
 
-    /// كم ضايل للملف قبل ما ينحذف.
+    /// Time left before the file is deleted.
     func remaining(_ url: URL) -> TimeInterval {
         max(0, addedDate(url.deletingLastPathComponent()).addingTimeInterval(Self.lifetime).timeIntervalSinceNow)
     }
 
-    /// بيحذف كل اشي صرله أكتر من ٦ ساعات (من الرف ومن القرص)، وبيرتّب الحذف الجاي.
+    /// Deletes everything older than 6 hours (from the shelf and from disk) and schedules the next cleanup.
     func expire() {
         let now = Date()
         let dirs = (try? fm.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: [.creationDateKey])) ?? []
@@ -235,8 +235,8 @@ final class ShelfStore: ObservableObject {
         }
     }
 
-    /// انسحب لبرا: منشيله من الرف فوراً. النسخة بتضل على القرص لحد ما تخلص الـ٦ ساعات،
-    /// لأن بعض البرامج (زي رفع ملف بالمتصفح) بتقرأ الملف بعد ما تفلته.
+    /// Dragged out: remove it from the shelf right away. The copy stays on disk until the 6 hours are up,
+    /// because some apps (such as browser uploads) read the file after the drop.
     func markUsed(_ url: URL) {
         items.removeAll { $0 == url }
         save()
@@ -287,7 +287,7 @@ final class ShelfStore: ObservableObject {
         save()
     }
 
-    /// لو الملف انسحب من الرف لبرا وانتقل، منشيله من القائمة.
+    /// Remove files that no longer exist on disk from the list.
     func prune() {
         let alive = items.filter { fm.fileExists(atPath: $0.path) }
         if alive.count != items.count {
@@ -301,7 +301,7 @@ final class ShelfStore: ObservableObject {
     }
 
     private func deleteCopy(_ url: URL) {
-        guard isStored(url) else { return }   // ما منحذف أي اشي برا مجلد الرف
+        guard isStored(url) else { return }   // never delete anything outside the shelf folder
         let dir = url.deletingLastPathComponent()
         io.async { [fm] in try? fm.removeItem(at: dir) }
     }
@@ -311,7 +311,7 @@ final class ShelfStore: ObservableObject {
     }
 }
 
-// MARK: - البطارية
+// MARK: - Battery
 
 final class BatteryModel: ObservableObject {
     @Published var level = 100
@@ -322,7 +322,7 @@ final class BatteryModel: ObservableObject {
     var onPlugIn: ((Int) -> Void)?
     private var first = true
 
-    /// بدل ما نسأل كل شوي، النظام بيخبرنا لما يتغير الشحن.
+    /// The system notifies us when the charge changes, so there is no polling.
     func start() {
         update()
         let ctx = Unmanaged.passUnretained(self).toOpaque()
@@ -361,7 +361,7 @@ final class BatteryModel: ObservableObject {
     }
 }
 
-// MARK: - التشغيل مع بداية الجهاز
+// MARK: - Launch at login
 
 enum LoginItem {
     static var isEnabled: Bool { SMAppService.mainApp.status == .enabled }

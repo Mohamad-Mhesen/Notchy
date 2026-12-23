@@ -18,7 +18,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLi
     exit(0)
 }
 
-// إذا في نسخة شغّالة أصلاً، ما منفتح وحدة تانية (exit 0 = ما بيرجّعها الـ LaunchAgent).
+// If another copy is already running, exit (exit code 0 keeps the LaunchAgent from restarting it).
 if let id = Bundle.main.bundleIdentifier,
    NSRunningApplication.runningApplications(withBundleIdentifier: id)
        .contains(where: { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }) {

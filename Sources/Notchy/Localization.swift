@@ -1,6 +1,6 @@
 import Foundation
 
-/// نصوص الواجهة بلغة الجهاز (الإنجليزي هو الافتراضي).
+/// UI strings in the system language (English is the fallback).
 enum L {
     static let lang: String = {
         let first = Locale.preferredLanguages.first ?? "en"

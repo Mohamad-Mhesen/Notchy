@@ -1,8 +1,8 @@
 import SwiftUI
 import AppKit
 
-/// لوجو التطبيق: نوتش أسود نازل من فوق، فيه صورة أغنية وموجات صوت.
-/// بينرسم بـ: Notchy --icon <file.png>
+/// App icon: an empty black notch hanging from the top of a blue gradient.
+/// Rendered with: Notchy --icon <file.png>
 struct AppIconView: View {
     var body: some View {
         ZStack {

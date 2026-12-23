@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
-// MARK: - شكل النوتش
+// MARK: - Notch shape
 
 struct NotchShape: Shape {
     var topRadius: CGFloat
@@ -29,7 +29,7 @@ struct NotchShape: Shape {
     }
 }
 
-// MARK: - الجذر
+// MARK: - Root
 
 struct NotchRootView: View {
     @ObservedObject var vm: NotchViewModel
@@ -93,7 +93,7 @@ struct NotchRootView: View {
     }
 }
 
-// MARK: - الحالة المصغّرة (Live Activity)
+// MARK: - Collapsed (live activity)
 
 struct CollapsedView: View {
     @ObservedObject var vm: NotchViewModel
@@ -142,7 +142,7 @@ struct CollapsedView: View {
     }
 }
 
-// MARK: - الحالة المفتوحة
+// MARK: - Expanded
 
 struct ExpandedView: View {
     @ObservedObject var vm: NotchViewModel
@@ -185,7 +185,7 @@ struct ExpandedView: View {
     }
 }
 
-// MARK: - الموسيقى
+// MARK: - Music
 
 struct MusicCard: View {
     @ObservedObject var media: MediaController
@@ -300,7 +300,7 @@ struct MusicCard: View {
     }
 }
 
-// MARK: - المؤقت
+// MARK: - Timer
 
 struct TimerCard: View {
     @ObservedObject var timer: TimerModel
@@ -388,7 +388,7 @@ struct TimerCard: View {
     }
 }
 
-// MARK: - رف الملفات
+// MARK: - File shelf
 
 struct ShelfView: View {
     @ObservedObject var shelf: ShelfStore
@@ -478,9 +478,9 @@ struct ShelfItem: View {
     }
 }
 
-// MARK: - الصوت
+// MARK: - Sound
 
-/// من وين طالع الصوت، وبالكبسة بتختار سماعة تانية.
+/// Shows the current output device; click to choose another one.
 struct OutputMenu: View {
     @ObservedObject var audio: AudioOutputModel
 
@@ -559,7 +559,7 @@ struct VolumeControl: View {
     }
 }
 
-// MARK: - قطع صغيرة
+// MARK: - Small components
 
 struct ArtworkView: View {
     let image: NSImage?
@@ -607,7 +607,7 @@ struct SourceBadge: View {
     }
 }
 
-/// موجات الصوت: بترسمها Core Animation لحالها (بدون ما التطبيق يعيد الرسم كل فريم)، فما بتصرف شحن تقريباً.
+/// Equalizer bars animated by Core Animation, so the app does not redraw every frame and uses almost no power.
 struct EqualizerBars: NSViewRepresentable {
     let color: Color
     let playing: Bool

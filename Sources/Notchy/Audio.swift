@@ -7,7 +7,7 @@ struct AudioDevice: Identifiable, Equatable {
     let name: String
     let transport: UInt32
 
-    /// "Mohamad’s AirPods Pro" ← "AirPods Pro"
+    /// "Someone’s AirPods Pro" ← "AirPods Pro"
     var shortName: String {
         for sep in ["’s ", "'s "] {
             if let r = name.range(of: sep) { return String(name[r.upperBound...]) }
@@ -37,8 +37,8 @@ struct AudioDevice: Identifiable, Equatable {
     }
 }
 
-/// مخرج الصوت: من وين طالع الصوت، تغييره، ومستوى الصوت والكتم.
-/// كله بيشتغل على إشعارات من النظام، فما في أي فحص متكرر.
+/// Sound output: which device is playing, switching devices, volume and mute.
+/// Driven entirely by system notifications, so nothing is polled.
 final class AudioOutputModel: ObservableObject {
     @Published private(set) var devices: [AudioDevice] = []
     @Published private(set) var current: AudioDevice?
@@ -46,8 +46,8 @@ final class AudioOutputModel: ObservableObject {
     @Published private(set) var muted = false
     @Published private(set) var canSetVolume = false
 
-    /// بتنادى لما يتغير مخرج الصوت (مش أول مرة).
-    /// الرقم = نسبة الصوت، أو nil إذا الجهاز على الميوت.
+    /// Called when the output device changes (not for the initial device).
+    /// The number is the volume percentage, or nil when the device is muted.
     var onDeviceChange: ((AudioDevice, Int?) -> Void)?
 
     private let system = AudioObjectID(kAudioObjectSystemObject)
@@ -111,7 +111,7 @@ final class AudioOutputModel: ObservableObject {
             var streamSize: UInt32 = 0
             guard AudioObjectGetPropertyDataSize(id, &s, 0, nil, &streamSize) == noErr, streamSize > 0 else { return nil }
             if Self.get(id, Self.addr(kAudioDevicePropertyIsHidden), UInt32(0)) == 1 { return nil }
-            // متل إعدادات النظام: منخبي الأجهزة الوهمية اللي ما بتنفع تكون مخرج أساسي (زي Microsoft Teams Audio).
+            // Like System Settings: hide virtual devices that cannot be the default output (e.g. Microsoft Teams Audio).
             if Self.get(id, Self.addr(kAudioDevicePropertyDeviceCanBeDefaultDevice, kAudioObjectPropertyScopeOutput), UInt32(0)) != 1 {
                 return nil
             }
@@ -149,7 +149,7 @@ final class AudioOutputModel: ObservableObject {
         muted = Self.get(dev, Self.addr(kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput), UInt32(0)) == 1
     }
 
-    /// أفضل طريقة للصوت حسب الجهاز (بعض الأجهزة عندها صوت لكل قناة بس).
+    /// Best volume property for the device (some devices only expose per-channel volume).
     private func volumeAddress(_ dev: AudioDeviceID) -> AudioObjectPropertyAddress? {
         let candidates = [
             Self.addr(kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioObjectPropertyScopeOutput),
@@ -209,7 +209,7 @@ final class AudioOutputModel: ObservableObject {
     }
 }
 
-/// بيخبرنا أول ما أي برنامج يبلش يطلّع صوت (أو يوقف)، بدل ما نفحص كل شوي.
+/// Reports as soon as any app starts or stops producing sound, instead of polling.
 final class AudioActivityWatcher {
     var onChange: (() -> Void)?
 
@@ -229,7 +229,7 @@ final class AudioActivityWatcher {
         }
     }
 
-    /// معرّفات البرامج اللي عم تطلّع صوت هلأ (مثلاً com.google.Chrome.helper).
+    /// Bundle IDs of the apps producing sound right now (e.g. com.google.Chrome.helper).
     func runningOutputBundleIDs() -> [String] {
         guard #available(macOS 14.2, *) else { return [] }
         var result: [String] = []

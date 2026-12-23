@@ -2,15 +2,15 @@ import AppKit
 import SwiftUI
 import Combine
 
-/// نافذة شفافة بدون إطار فوق النوتش.
+/// Transparent borderless window above the notch.
 final class NotchPanel: NSPanel {
-    /// بس وقت الكتابة بالمؤقت منقبل الكيبورد، غير هيك الكتابة بتضل للبرنامج اللي إنت فيه.
+    /// Accept the keyboard only while editing the timer; otherwise typing stays in the user's current app.
     var allowKey = false
     override var canBecomeKey: Bool { allowKey }
     override var canBecomeMain: Bool { false }
 }
 
-/// حتى أول كبسة على زر تشتغل مباشرة بدون ما تحتاج "تركيز" على النافذة.
+/// Lets the first click on a button work without focusing the window first.
 final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
@@ -33,7 +33,7 @@ final class NotchController {
         setupPanel()
         reposition()
 
-        // صار في LaunchAgent بيشغّله دايماً، فمنلغي طريقة "Open at Login" القديمة لحتى ما ينفتح مرتين.
+        // A LaunchAgent now starts the app, so remove the old "Open at Login" item to avoid launching twice.
         if LoginItem.isEnabled { LoginItem.set(false) }
 
         NotificationCenter.default.addObserver(
@@ -50,7 +50,7 @@ final class NotchController {
         timer.onFinish = { [weak self] in self?.vm.show(.timerDone) }
         audio.onDeviceChange = { [weak self] d, vol in self?.vm.show(.output(d.symbol, vol)) }
 
-        // وقت ما تكون قائمة السماعات مفتوحة ما منسكّر اللوحة.
+        // Keep the panel open while the output device menu is open.
         NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] _ in
             self?.menuOpen = true
         }
@@ -59,7 +59,7 @@ final class NotchController {
             DispatchQueue.main.async { self?.tick() }
         }
 
-        // بدل ما نفحص مكان الماوس كل شوي، منستنى النظام يخبرنا لما يتحرك (ما بيصرف بطارية وهو واقف).
+        // Wait for mouse-moved events instead of polling the position, so an idle mouse costs nothing.
         let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .leftMouseUp, .leftMouseDown]
         if let g = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] _ in self?.tick() }) {
             monitors.append(g)
@@ -129,7 +129,7 @@ final class NotchController {
         let n = vm.notchSize
         let pressed = NSEvent.pressedMouseButtons & 1 != 0
 
-        // ملف انسحب من الرف وانفلت برا النوتش: يعني استعملته، فبيختفي من الرف.
+        // A file was dragged from the shelf and dropped outside the notch: it was used, so remove it.
         if let dragged = shelf.dragging, !pressed {
             let e = vm.expandedSize
             let area = NSRect(x: f.midX - e.width / 2, y: f.maxY - e.height, width: e.width, height: e.height)
@@ -148,7 +148,7 @@ final class NotchController {
             let area = NSRect(x: f.midX - e.width / 2 - 2, y: f.maxY - e.height - 2,
                               width: e.width + 4, height: e.height + 6)
             let inside = area.contains(p)
-            // إذا بتسحب ملف من الرف لبرا، منضل فاتحين لحد ما تفلت الماوس.
+            // While a file is being dragged out of the shelf, stay open until the mouse is released.
             if inside && pressed { holdOpen = true }
             if !pressed { holdOpen = false }
             if !inside && !holdOpen { collapse() }
@@ -161,7 +161,7 @@ final class NotchController {
             panel.makeKey()
         } else if panel.isKeyWindow {
             panel.resignKey()
-            // رجّع الكيبورد للبرنامج اللي كنت فيه
+            // Give the keyboard back to the app the user was in
             NSWorkspace.shared.frontmostApplication?.activate()
             DispatchQueue.main.async { [weak self] in self?.tick() }
         }

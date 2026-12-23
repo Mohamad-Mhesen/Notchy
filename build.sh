@@ -1,5 +1,5 @@
 #!/bin/bash
-# يبني Notchy.app
+# Builds Notchy.app
 set -euo pipefail
 cd "$(dirname "$0")"
 swift build -c release

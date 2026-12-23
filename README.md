@@ -4,6 +4,18 @@
 
 A small macOS app that puts the MacBook notch to use. Hover over the notch to open it; move the mouse away and it closes.
 
+![Notchy open, showing the current song, sound output and timer](docs/expanded.png)
+
+While music plays, the closed notch shows the artwork and an equalizer:
+
+![Closed notch while music plays](docs/collapsed.png)
+
+The file shelf:
+
+![File shelf with four files](docs/shelf.png)
+
+<sub>Rendered from the app with demo data.</sub>
+
 ## Features
 
 - **Music**: shows what is playing in YouTube / YouTube Music (Chrome, Brave, Edge, Safari), Apple Music and Spotify, with play/pause, previous and next.

@@ -25,7 +25,7 @@ struct NowPlaying: Equatable {
     var duration: Double
     var tabURL: String?
     var controllable = true
-    /// مكان التاب بالمتصفح، للفحص السريع.
+    /// Location of the tab in the browser, used by the quick check.
     var windowID: Int? = nil
     var tabIndex: Int? = nil
 
@@ -47,7 +47,7 @@ private struct YTProbe: Decodable {
     let d: Double
 }
 
-/// يجيب الموسيقى الشغالة من يوتيوب (Chrome / Brave / Edge / Safari) و Music و Spotify عن طريق AppleScript.
+/// Reads what is playing in YouTube (Chrome / Brave / Edge / Safari), Music and Spotify through AppleScript.
 final class MediaController: ObservableObject {
     @Published private(set) var current: NowPlaying?
     @Published private(set) var artwork: NSImage?
@@ -61,7 +61,7 @@ final class MediaController: ObservableObject {
     private let activity = AudioActivityWatcher()
     private var timer: Timer?
     private var artworkKey: String?
-    private var compiled: [String: NSAppleScript] = [:]   // يُستعمل فقط على queue
+    private var compiled: [String: NSAppleScript] = [:]   // only used on `queue`
 
     private static let browsers = [
         Browser(id: "com.google.Chrome", name: "Chrome", safari: false),
@@ -88,10 +88,10 @@ final class MediaController: ObservableObject {
     if(b){b.click();}return 'ok';})()
     """
 
-    /// دايماً للأغنية اللي قبل (حتى لو إنت بنص الأغنية):
-    /// يوتيوب و YouTube Music بيعيدوا الأغنية إذا مر أكتر من ٣ ثواني، فمنرجّع الوقت لـ٠ أول وبعدين منكبس "السابق".
-    /// بيوتيوب العادي (بدون قائمة تشغيل) منرجع للفيديو اللي قبل، بس إذا فعلاً قبله كان فيديو بنفس التاب
-    /// (مش صفحة بحث أو الصفحة الرئيسية). غير هيك ما منعمل اشي.
+    /// Always goes to the previous song, even in the middle of the current one:
+    /// YouTube and YouTube Music restart the song after about 3 seconds, so seek to 0 first and then press Previous.
+    /// On regular YouTube without a playlist, go back to the previous video, but only if this tab really played one before
+    /// (not a search page or the home page). Otherwise do nothing.
     private static func prevJS(allowBack: Bool) -> String {
         """
         (function(){var v=document.querySelector('video');\
@@ -106,7 +106,7 @@ final class MediaController: ObservableObject {
         "(function(){var v=document.querySelector('video');if(v){v.currentTime=\(String(format: "%.2f", t));}return 'ok';})()"
     }
 
-    /// بيانات وهمية للصور التجريبية.
+    /// Fake data for screenshots.
     func injectDemo() {
         current = NowPlaying(source: .youtube, appBundleID: "com.google.Chrome", title: "Lofi beats to study to",
                              artist: "Chill Channel", artworkURL: nil, isPlaying: true, position: 83, duration: 214, tabURL: "x")
@@ -119,11 +119,11 @@ final class MediaController: ObservableObject {
         pollNow()
         schedule(interval: 3)
 
-        // أول ما أي برنامج يبلش يطلّع صوت منفحص فوراً (بدون ما نصرف بطارية وإحنا مستنيين).
+        // Check immediately when any app starts producing sound, without spending battery while waiting.
         activity.onChange = { [weak self] in self?.audioActivityChanged() }
         activity.start()
 
-        // Music و Spotify بيبعتوا إشعار لحالهم لما يتغير التشغيل.
+        // Music and Spotify post their own notification when playback changes.
         let dnc = DistributedNotificationCenter.default()
         for name in ["com.apple.Music.playerInfo", "com.spotify.client.PlaybackStateChanged"] {
             dnc.addObserver(forName: Notification.Name(name), object: nil, queue: .main) { [weak self] _ in
@@ -132,9 +132,9 @@ final class MediaController: ObservableObject {
         }
     }
 
-    /// أول ما يتغير الصوت بالجهاز:
-    /// إذا الصوت طالع من نفس البرنامج اللي فيه الأغنية، منعرضها شغّالة فوراً،
-    /// وبعدين منعمل كم فحص سريع ورا بعض لأن يوتيوب أحياناً بيتأخر يحدّث حالته.
+    /// Called when sound activity on the Mac changes:
+    /// if the sound comes from the app that owns the current song, show it as playing right away,
+    /// then run a few quick checks in a row, because YouTube can be slow to update its state.
     private func audioActivityChanged() {
         let sources = activity.runningOutputBundleIDs()
         Dbg.log("audio activity changed: \(sources)")
@@ -174,7 +174,7 @@ final class MediaController: ObservableObject {
 
     private var expandedFast = false
 
-    /// الفيديوهات اللي اشتغلت بكل تاب بالترتيب (بدون صفحات البحث). إذا التاب راح لصفحة مش فيديو، بتنمسح.
+    /// Videos played in each tab, in order (search pages excluded). Cleared when the tab leaves for a non-video page.
     private var videoHistory: [String: [String]] = [:]
 
     private func slot(_ n: NowPlaying) -> String? {
@@ -189,7 +189,7 @@ final class MediaController: ObservableObject {
         return nil
     }
 
-    /// full = فحص كامل لكل التابات: أي تاب كان فيه فيديو وهلأ مش موجود، يعني راح لصفحة تانية.
+    /// full = every tab was checked: a tab that had a video and is now missing has moved to another page.
     private func recordHistory(_ items: [NowPlaying], full: Bool) {
         var seen = Set<String>()
         for n in items {
@@ -197,11 +197,11 @@ final class MediaController: ObservableObject {
             seen.insert(key)
             var h = videoHistory[key] ?? []
             if h.last == id {
-                // نفس الفيديو
+                // same video
             } else if h.count >= 2 && h[h.count - 2] == id {
-                h.removeLast()          // رجع للفيديو اللي قبل
+                h.removeLast()          // went back to the previous video
             } else {
-                h.append(id)            // فيديو جديد
+                h.append(id)            // new video
                 if h.count > 50 { h.removeFirst() }
             }
             videoHistory[key] = h
@@ -213,14 +213,14 @@ final class MediaController: ObservableObject {
         }
     }
     private var lastPlayingAt: Date?
-    /// خط الصوت تبع المتصفح لسا مفتوح (Chrome بيضل فاتحه شوي بعد التوقيف،
-    /// ووقتها ما بيوصلنا إشعار لما ترجع تشغّل، فمنضل نفحص بسرعة).
+    /// The browser's audio stream is still open (Chrome keeps it open for a while after a pause,
+    /// and sends no notification when playback resumes, so keep checking quickly).
     private var appOutputOpen = false
     private var quickTimer: Timer?
     private var quickBusy = false
 
-    /// فحص خفيف جداً: سؤال واحد للتاب اللي فيه الأغنية بس (بدون ما نلف على كل التابات).
-    /// منستعمله كل ٠.٤ ثانية وقت الأغنية شغّالة، ليختفي النوتش فوراً لما توقفها.
+    /// Very light check: one question to the tab that owns the song, without looping over all tabs.
+    /// Runs every 0.4 s while a song plays, so the notch hides as soon as it is paused.
     func quickCheck() {
         guard !quickBusy, let c = current, c.controllable,
               let w = c.windowID, let i = c.tabIndex, let url = c.tabURL,
@@ -258,7 +258,7 @@ final class MediaController: ObservableObject {
             }
             DispatchQueue.main.async {
                 self.quickBusy = false
-                guard let updated else { self.pollNow(); return }   // التاب تسكّر أو تغيّر: فحص كامل
+                guard let updated else { self.pollNow(); return }   // tab closed or changed: run a full check
                 guard self.current?.key == updated.key else { return }
                 self.recordHistory([updated], full: false)
                 self.apply([updated], hints: self.hint.map { [$0] } ?? [])
@@ -266,8 +266,8 @@ final class MediaController: ObservableObject {
         }
     }
 
-    /// لتوفير البطارية: فحص كل ثانية بس لما اللوحة مفتوحة، أو في اشي شغّال،
-    /// أو لـ١٥ ثانية بعد ما وقفت الأغنية (لو رجعت شغّلت بسرعة). غير هيك كل ٣ ثواني.
+    /// To save battery, check every second only while the panel is open or something is playing,
+    /// or for 15 seconds after a song stops (in case it resumes soon). Otherwise every 3 seconds.
     func setFast(_ fast: Bool) {
         expandedFast = fast
         updateSchedule()
@@ -325,7 +325,7 @@ final class MediaController: ObservableObject {
             var items: [NowPlaying] = []
             var hints: [String] = []
 
-            // ما منبعت AppleScript لتطبيق مش شغال، لأنه هيك بيفتحه.
+            // Never send AppleScript to an app that is not running, because that would launch it.
             for b in Self.browsers where running.contains(b.id) {
                 items += self.pollBrowser(b, hints: &hints)
             }
@@ -351,7 +351,7 @@ final class MediaController: ObservableObject {
             ?? items.first(where: { $0.key == prevKey })
             ?? items.first
 
-        // إذا ما تغير اشي غير الوقت (ومشى متل المتوقع) ما منحدّث الشاشة، لتوفير الشحن.
+        // If only the position changed, and as predicted, skip the UI update to save power.
         if let c = current, let p = pick, Self.sameState(c, p),
            abs(position(at: Date()) - p.position) < 1.5, hint == hints.first {
             return
@@ -439,7 +439,7 @@ final class MediaController: ObservableObject {
                     isPlaying: p.p, position: p.c, duration: p.d, tabURL: url,
                     windowID: wid, tabIndex: idx))
             } else {
-                // JavaScript مسكّر بالمتصفح: منعرض العنوان بس.
+                // JavaScript is disabled in the browser: show the title only.
                 let menu = b.safari ? "Safari → Settings → Advanced → Show features for web developers, Develop → Allow JavaScript from Apple Events"
                                     : "\(b.name) → View → Developer → Allow JavaScript from Apple Events"
                 hints.append(L.f("hintJS", menu))
@@ -532,7 +532,7 @@ final class MediaController: ObservableObject {
 
     func previous() {
         guard let c = current else { return }
-        // Spotify بيعيد الأغنية إذا مر شوي، فمنرجّعه لـ٠ أول. Music: "previous track" دايماً للي قبل.
+        // Spotify restarts the song after a few seconds, so seek to 0 first. In Music, "previous track" always goes back.
         let cmd = c.source == .spotify ? "set player position to 0\nprevious track" : "previous track"
         let allowBack = slot(c).map { (videoHistory[$0]?.count ?? 0) >= 2 } ?? false
         perform(c, js: Self.prevJS(allowBack: allowBack), appCommand: cmd, system: 5)
@@ -550,7 +550,7 @@ final class MediaController: ObservableObject {
         queue.async { [weak self] in
             guard let self else { return }
             if !c.controllable {
-                // JavaScript مسكّر: منبعت أمر الوسائط العام للنظام (زي أزرار الكيبورد).
+                // JavaScript is disabled: send the system-wide media command (like the keyboard keys).
                 if let system { SystemMedia.command(system) }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.pollNow() }
                 return
@@ -609,7 +609,7 @@ final class MediaController: ObservableObject {
         }.resume()
     }
 
-    /// بنصغّر صورة الأغنية لحجم عرضها (١٨٠ بكسل) بالخلفية، بدل ما نخزّن ونرسم صورة كبيرة.
+    /// Downscale the artwork to its display size (180 px) in the background, instead of keeping and drawing a large image.
     private static func thumbnailImage(_ data: Data) -> NSImage? {
         guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let opts: [CFString: Any] = [
@@ -622,7 +622,7 @@ final class MediaController: ObservableObject {
         return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
     }
 
-    /// لون متوسط من صورة الألبوم، مفتّح شوي ليبين على الأسود.
+    /// Average artwork color, brightened so it stands out on black.
     private static func vividAverage(_ img: NSImage) -> NSColor {
         guard let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return .white }
         var px = [UInt8](repeating: 0, count: 4)
@@ -677,7 +677,7 @@ final class MediaController: ObservableObject {
 }
 
 
-/// أوامر الوسائط العامة (تشغيل/إيقاف، التالي، السابق) عن طريق MediaRemote.
+/// System-wide media commands (play/pause, next, previous) through MediaRemote.
 private enum SystemMedia {
     typealias SendFn = @convention(c) (Int32, CFDictionary?) -> Bool
     static let send: SendFn? = {
@@ -686,7 +686,7 @@ private enum SystemMedia {
         return unsafeBitCast(sym, to: SendFn.self)
     }()
 
-    /// 2 = تشغيل/إيقاف، 4 = التالي، 5 = السابق
+    /// 2 = play/pause, 4 = next, 5 = previous
     static func command(_ c: Int32) { _ = send?(c, nil) }
 }
 

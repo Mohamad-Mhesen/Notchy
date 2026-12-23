@@ -2,8 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <!-- بيشغّل Notchy مع تسجيل الدخول، وبيرجّعه لحاله إذا وقع.
-         إذا سكّرته إنت (Quit) ما بيرجع إلا مع تسجيل الدخول الجاي. -->
+    <!-- Starts Notchy at login and restarts it if it crashes.
+         After a normal Quit it stays closed until the next login. -->
     <key>Label</key><string>com.local.notchy</string>
     <key>ProgramArguments</key>
     <array><string>/Applications/Notchy.app/Contents/MacOS/Notchy</string></array>
