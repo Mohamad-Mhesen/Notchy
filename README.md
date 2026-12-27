@@ -32,11 +32,21 @@ The file shelf:
 ## Requirements
 
 - macOS 14 or later, on a MacBook with a notch
-- Xcode or the Swift toolchain, to build
+- Xcode, only to build from source
 
-## Install
+## Download
+
+1. Download **Notchy.zip** from the [latest release](https://github.com/Mohamad-Mhesen/Notchy/releases/latest), unzip it and drag **Notchy** to Applications.
+2. Open it. macOS blocks it the first time, because the app is not notarized by Apple.
+3. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**.
+
+To start it at login, add Notchy in **System Settings > General > Login Items**.
+
+## Install from source
 
 ```bash
+git clone https://github.com/Mohamad-Mhesen/Notchy.git
+cd Notchy
 ./install.sh
 ```
 
@@ -51,9 +61,9 @@ To build without installing, run `./build.sh`; the app is written to `build/Notc
 
 ## Quit and uninstall
 
-Right-click the open notch and choose Quit. It starts again at the next login.
+Right-click the open notch and choose Quit. If you used `install.sh`, it starts again at the next login.
 
-To remove it completely:
+If you downloaded the app, quit it and move it to the Trash. If you used `install.sh`, remove it completely with:
 
 ```bash
 launchctl bootout gui/$(id -u)/com.local.notchy
