@@ -607,7 +607,8 @@ struct SourceBadge: View {
     }
 }
 
-/// Equalizer bars animated by Core Animation, so the app does not redraw every frame and uses almost no power.
+/// Equalizer bars animated by Core Animation, so the app does not redraw every frame.
+/// The frame rate is capped, because WindowServer has to composite the screen for each one.
 struct EqualizerBars: NSViewRepresentable {
     let color: Color
     let playing: Bool
@@ -660,6 +661,8 @@ final class EqualizerNSView: NSView {
                 a.repeatCount = .infinity
                 a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
                 a.timeOffset = Double(i) * 0.13
+                // Uncapped, these small bars roughly doubled the CPU use of WindowServer on a quiet screen.
+                a.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 15, preferred: 12)
                 b.add(a, forKey: "eq")
             } else {
                 b.transform = CATransform3DMakeScale(1, 0.3, 1)
